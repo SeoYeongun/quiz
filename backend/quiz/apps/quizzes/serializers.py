@@ -40,6 +40,26 @@ class QuestionSerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+
+        # 정답(correct_answer)은 문제 작성자(소유자)에게만 노출한다.
+        # - 비로그인/다른 사용자: 조회(목록·상세·쇼츠) 응답에서 제거
+        # - 소유자: 수정 화면(QuestionEdit)에서 기존 정답을 불러올 수 있도록 유지
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+
+        is_owner = (
+            user is not None
+            and user.is_authenticated
+            and instance.user_id == user.id
+        )
+
+        if not is_owner:
+            data.pop("correct_answer", None)
+
+        return data
+
     def get_is_owner(self, obj):
         request = self.context.get("request")
 
