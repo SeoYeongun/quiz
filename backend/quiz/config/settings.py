@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 from datetime import timedelta
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -28,11 +29,15 @@ DEBUG = True
 ALLOWED_HOSTS = ['localhost', '127.0.0.1']
 
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
+    origin.strip()
+    for origin in os.environ.get(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000",
+    ).split(",")
+    if origin.strip()
 ]
-
-CORS_ALLOW_ALL_ORIGINS = True
-#- **주의**: 실제 프로덕션 환경에서는 사용하지 마세요. 보안 취약점이 생길 수 있습니다.
+# 전체 허용(CORS_ALLOW_ALL_ORIGINS = True)은 제거했습니다.
+# 운영 환경에서는 환경변수 CORS_ALLOWED_ORIGINS="https://a.com,https://b.com" 형식으로 확장하세요.
 
 CORS_ALLOW_CREDENTIALS = True
 
@@ -79,14 +84,13 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',  # CORS는 CommonMiddleware보다 앞에 두어야 함
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'corsheaders.middleware.CorsMiddleware',  # CORS 관련 미들웨어
-    'django.middleware.common.CommonMiddleware',
 ]
 
 ROOT_URLCONF = 'quiz.config.urls'
@@ -158,7 +162,7 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-MEDIA_URL = 'media/'
+MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 # -----------------------------
@@ -171,8 +175,10 @@ REST_FRAMEWORK = {
     ],
 
     'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.AllowAny',
+        'rest_framework.permissions.IsAuthenticated',
     ],
+    # 기본은 로그인 필수입니다. 공개 조회가 필요한 뷰/액션(문제 목록·상세·쇼츠,
+    # 댓글 조회, 랭킹, 로그인, 회원가입 등)에는 각각 AllowAny를 명시합니다.
 
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,

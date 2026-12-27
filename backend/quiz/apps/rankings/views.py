@@ -1,4 +1,5 @@
 from rest_framework.views import APIView
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from django.db.models import Count, Q
@@ -9,6 +10,8 @@ from quiz.apps.likes.models import Like
 from quiz.apps.comments.models import Comment
 
 class RankingAPIView(APIView):
+    # 랭킹은 비로그인 사용자도 볼 수 있는 공개 조회 API
+    permission_classes = [AllowAny]
 
     def get(self, request):
 
@@ -78,6 +81,8 @@ class RankingAPIView(APIView):
         return Response(result)
     
 class PostRankingAPIView(APIView):
+    # 게시글 랭킹도 공개 조회 API
+    permission_classes = [AllowAny]
 
     def get(self, request):
 

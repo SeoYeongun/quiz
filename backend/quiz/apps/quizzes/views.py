@@ -1,6 +1,6 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated, SAFE_METHODS
 from rest_framework.response import Response
 from .permissions import IsOwnerOrReadOnly
 from .models import Question, QuestionAttempt, Report
@@ -37,23 +37,31 @@ class QuestionViewSet(viewsets.ModelViewSet):
     # 권한 제어 (핵심)
     # -----------------------------
     # 권한 제어를 위해 get_permissions 메서드를 오버라이드합니다. 이 메서드는 요청된 액션에 따라 적절한 권한 클래스를 반환합니다.
+    # 기본은 '로그인 필수'이며, 공개 조회가 필요한 액션에만 AllowAny를 명시합니다.
+    # (이전에는 answer/like/my_questions/report가 아래 기본 반환값 AllowAny로 덮여 인증 없이 동작했습니다.)
     def get_permissions(self):
 
-        if self.action == "answer":
+        # 공개 조회: 목록 / 상세 / 쇼츠
+        if self.action in ["list", "retrieve", "shorts"]:
             return [AllowAny()]
 
-        if self.action == "comments" and self.request.method == "POST":
+        # 댓글: 조회(GET)만 공개, 작성·삭제는 로그인 필수
+        if self.action == "comments":
+            if self.request.method in SAFE_METHODS:
+                return [AllowAny()]
             return [IsAuthenticated()]
 
         # 게시글 작성
         if self.action == "create":
             return [IsAuthenticated()]
 
-        # 게시글 수정/삭제
+        # 게시글 수정/삭제: 로그인 + 작성자 본인만
         if self.action in ["update", "partial_update", "destroy"]:
-            return [IsOwnerOrReadOnly()]
+            return [IsAuthenticated(), IsOwnerOrReadOnly()]
 
-        return [AllowAny()]
+        # 정답 제출(answer), 좋아요(like), 신고(report), 내 문제(my_questions) 등
+        # 나머지 모든 액션은 로그인 필수
+        return [IsAuthenticated()]
     
     # 게시글 작성 시 작성자를 자동으로 설정하기 위해 perform_create 메서드를 오버라이드합니다. 이 메서드는 게시글이 생성될 때 호출되며, 현재 요청한 사용자를 작성자로 설정합니다.
     def perform_create(self, serializer):
@@ -85,7 +93,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
     #-----------------------------
     # 좋아요 기능
     #-----------------------------
-    @action(detail=True, methods=["get", "post"], permission_classes=[IsAuthenticated])
+    @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
     def like(self, request, pk=None):
         question = self.get_object()
         user = request.user
@@ -221,7 +229,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
     # -----------------------------
     # 신고 기능
     # -----------------------------
-    @action(detail=True, methods=["POST"])
+    @action(detail=True, methods=["POST"], permission_classes=[IsAuthenticated])
     def report(self, request, pk=None):
 
         question = self.get_object()
